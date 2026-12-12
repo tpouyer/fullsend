@@ -166,6 +166,10 @@ if grep -q 'fedora@vm/fullsend-gitlab-runner-01' "${STUB}/virtctl.log"; then pas
 reset_fixture
 run_check NAMESPACE=ns FULLSEND_HEALTH_DISK_WARN_GIB=20 fullsend-gitlab-runner-01
 if grep -q 'sudo env FULLSEND_HEALTH_DISK_WARN_GIB=20 bash -s$' "${STUB}/last-cmd"; then pass "probe thresholds are passed to the VM"; else fail "threshold not passed: $(tail -c 80 "${STUB}/last-cmd")"; fi
+run_check NAMESPACE=ns FULLSEND_HEALTH_PULL_TMP_WARN_GIB=5 FULLSEND_HEALTH_LEFTOVER_MAX_SEC=600 fullsend-gitlab-runner-01
+if grep -q 'sudo env FULLSEND_HEALTH_PULL_TMP_WARN_GIB=5 FULLSEND_HEALTH_LEFTOVER_MAX_SEC=600 bash -s$' "${STUB}/last-cmd"; then pass "the pull_tmp and leftovers thresholds are passed to the VM"; else fail "pull_tmp/leftovers thresholds not passed: $(tail -c 120 "${STUB}/last-cmd")"; fi
+run_check NAMESPACE=ns FULLSEND_HEALTH_LEFTOVER_MAX_SEC=1h fullsend-gitlab-runner-01
+expect_rc 2 "a non-numeric FULLSEND_HEALTH_LEFTOVER_MAX_SEC is a config error"
 if grep -q 'fullsend-gitlab-runner-02' <<<"${OUT}"; then fail "unnamed VM was checked"; else pass "only the named VM is checked"; fi
 
 reset_fixture

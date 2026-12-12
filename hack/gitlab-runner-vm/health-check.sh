@@ -6,7 +6,8 @@
 # this script:
 #   1. Checks the VM is running (oc).
 #   2. Streams health-probe.sh to the VM over SSH and runs it with sudo. The
-#      probe checks gitlab-runner, the OS update and Podman prune timers,
+#      probe checks the runner user, gitlab-runner, the OS update and Podman
+#      prune timers,
 #      free disk, rootless Podman, the Podman secret store, the executor
 #      paths, leftover job containers, abandoned image pulls in /var/tmp
 #      and `gitlab-runner verify`.
@@ -65,7 +66,9 @@
 #   FULLSEND_HEALTH_SSH_TIMEOUT_SEC — seconds allowed per VM probe (180)
 #   VM_USER      — OpenShift VM login user (default: fedora)
 #   FULLSEND_HEALTH_DISK_WARN_GIB, FULLSEND_HEALTH_DISK_FAIL_GIB,
-#   FULLSEND_HEALTH_HOLD_MAX_SEC — passed to health-probe.sh (see its header)
+#   FULLSEND_HEALTH_HOLD_MAX_SEC, FULLSEND_HEALTH_PULL_TMP_WARN_GIB,
+#   FULLSEND_HEALTH_LEFTOVER_MAX_SEC — non-negative integers passed to
+#                  health-probe.sh (see its header for each default)
 #
 # Arguments:
 #   <vm-name>    — one or more VMs to check (default: every runner VM)
@@ -90,6 +93,8 @@ MAX_CONTROL_PAGES=20
 SSH_TIMEOUT_SEC="${FULLSEND_HEALTH_SSH_TIMEOUT_SEC:-180}"
 PREFIX="fullsend-gitlab-runner"
 MAX_JOB_LOOKUPS=20
+# Numeric probe thresholds this script validates and passes to the VM.
+PROBE_SETTINGS="FULLSEND_HEALTH_DISK_WARN_GIB FULLSEND_HEALTH_DISK_FAIL_GIB FULLSEND_HEALTH_HOLD_MAX_SEC FULLSEND_HEALTH_PULL_TMP_WARN_GIB FULLSEND_HEALTH_LEFTOVER_MAX_SEC"
 MAX_FAILED_PAGES=10
 # GitLab fails a job left pending for a day as stuck, so no job waits longer.
 PENDING_MAX_MIN=1440
@@ -118,7 +123,7 @@ if ! [[ "${VM_USER}" =~ ^[a-z_][a-z0-9_-]*$ ]]; then
   config_error "VM_USER must be a plain Unix user name (got: ${VM_USER})"
 fi
 
-for v in FULLSEND_HEALTH_DISK_WARN_GIB FULLSEND_HEALTH_DISK_FAIL_GIB FULLSEND_HEALTH_HOLD_MAX_SEC; do
+for v in ${PROBE_SETTINGS}; do
   if [ -n "${!v:-}" ] && ! [[ "${!v}" =~ ^[0-9]+$ ]]; then
     config_error "${v} must be a non-negative integer (got: ${!v})"
   fi
@@ -194,7 +199,7 @@ remote_exec() {
 probe_command() {
   local b64 env_args="" v
   b64=$(base64 <"${PROBE}" | tr -d '\n')
-  for v in FULLSEND_HEALTH_DISK_WARN_GIB FULLSEND_HEALTH_DISK_FAIL_GIB FULLSEND_HEALTH_HOLD_MAX_SEC; do
+  for v in ${PROBE_SETTINGS}; do
     # Validated as plain integers above, so safe to splice in.
     [ -n "${!v:-}" ] && env_args+=" ${v}=${!v}"
   done

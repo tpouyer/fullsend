@@ -794,6 +794,7 @@ code; the `FAIL` lines say which VM and what to do.
 |---|---|---|
 | `vm` | the VM is not running | start or recreate the VM |
 | `probe` | the probe could not run over SSH | check `virtctl ssh` to the VM |
+| `runner_user` | `gitlab-runner.service` has no `User=`, or names a user that does not exist (FAIL; the probe's other checks then skip) | re-run `setup.sh` |
 | `gitlab_runner` | gitlab-runner is not active (FAIL), or is drained by an OS update that is no longer running or has held it longer than `FULLSEND_HEALTH_HOLD_MAX_SEC` (FAIL); a drain stalled because gitlab-runner restarted after it began, which an `os-update.sh` from before the restart fix allows, warns, as does an update in progress | [Daily Fedora package updates](#daily-fedora-package-updates) |
 | `os_update` | an update unit failed or the timer is inactive (FAIL); the timer is not installed (WARN) | [Daily Fedora package updates](#daily-fedora-package-updates) |
 | `podman_prune` | the prune timer is inactive or its last run failed (WARN) | [Disk / image prune](#disk--image-prune) |
