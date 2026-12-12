@@ -55,8 +55,9 @@
 #   FULLSEND_HEALTH_JOB_MAX_RUN_MIN — the longest a job can run, in minutes
 #                  (360). Failed jobs are read page by page back to a job
 #                  created this long, plus a day of queue wait, before the
-#                  window. Known limitation: a manual or delayed job played
-#                  long after it was created can be missed.
+#                  window. Known limitation: a job that starts long after
+#                  it was created (held in created or waiting_for_resource,
+#                  or a manual or delayed job) can be missed.
 #   FULLSEND_HEALTH_CONTROL_WINDOW_MIN — minutes of jobs to scan for
 #                  non-agent jobs (60)
 #   FULLSEND_HEALTH_CONTROL_WARN — non-agent jobs in that window that warn
@@ -256,10 +257,12 @@ else:
   # read; if the last one still has not reached the horizon, the result is
   # reported as incomplete.
   #
-  # Known limitation: a manual or delayed job keeps its original created_at
-  # until it is played, with no bound on the wait, so one played long after
-  # it was created can fail inside the window from a page beyond the
-  # horizon and be missed. Paging to the end instead would hit the page cap
+  # Known limitation: the day of queue wait bounds only the pending state.
+  # A job held in created (waiting on earlier stages or needs) or
+  # waiting_for_resource, or a manual or delayed job not yet played, keeps
+  # its original created_at with no bound on the wait, so one that starts
+  # long after it was created can fail inside the window from a page beyond
+  # the horizon and be missed. Paging to the end instead would hit the page cap
   # on any busy runner and warn on every run. A broken runner also fails
   # the jobs created since, which this check does see.
   local jobs_json="" page=1 page_json more

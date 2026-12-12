@@ -410,6 +410,25 @@ PY
 run_check NAMESPACE=ns "${GL[@]}" RUNNER_IDS=42
 expect runner/42 system_failures OK "5 failed job(s)" "a full job page reaching long before the window is complete"
 
+# Known limitation, pinned so a change to it is deliberate: a job created
+# before the horizon (window + JOB_MAX_RUN_MIN + a day) that started late,
+# held in created or waiting_for_resource or never played, and failed inside
+# the window sits on a page that is not read.
+reset_fixture
+python3 - "${recent}" "${STUB}/api/runners_42_jobs" <<'PY'
+import json, sys
+from datetime import datetime, timedelta, timezone
+t, f = sys.argv[1], sys.argv[2]
+ago = lambda m: (datetime.now(timezone.utc) - timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+p1 = [{"id": 300 - i, "created_at": t if i < 5 else ago(3000), "finished_at": t if i < 5 else ago(2990), "failure_reason": "script_failure", "project": {"id": 5}} for i in range(100)]
+p2 = [{"id": 100, "created_at": ago(4000), "started_at": ago(20), "finished_at": t, "failure_reason": "runner_system_failure", "project": {"id": 5}}]
+open(f, "w").write(json.dumps(p1))
+open(f + ".page1", "w").write(json.dumps(p1))
+open(f + ".page2", "w").write(json.dumps(p2))
+PY
+run_check NAMESPACE=ns "${GL[@]}" RUNNER_IDS=42
+expect runner/42 system_failures OK "5 failed job(s)" "known limitation: a job created before the horizon that failed late is not read"
+
 reset_fixture
 rm "${STUB}/api/runners_42"
 run_check NAMESPACE=ns "${GL[@]}" RUNNER_IDS=42
